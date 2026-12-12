@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Pirlometro</string>
+    <string name="model_badge">MOD. PR-100 • PRECISIONE CERTIFICATA</string>
+    <string name="status_standby">PRONTO</string>
+    <string name="status_scanning">ANALISI...</string>
+    <string name="status_result">VERDETTO</string>
+    <string name="subject_label">Soggetto</string>
+    <string name="subject_placeholder">Nome dell\'amico (opzionale)</string>
+    <string name="subject_anonymous">Soggetto Anonimo</string>
+    <string name="btn_start_scan">AVVIA SCANSIONE</string>
+    <string name="btn_scanning">MISURAZIONE IN CORSO…</string>
+    <string name="btn_scan_again">RIPETI MISURAZIONE</string>
+    <string name="scale_unit">LIVELLO PIRLAGGINE (PRL)</string>
+    <string name="cd_sound_on">Disattiva effetti sonori</string>
+    <string name="cd_sound_off">Attiva effetti sonori</string>
+    <string name="cd_share_result">Condividi verdetto</string>
+    <string name="cd_edit_subject">Modifica nome soggetto</string>
+    <string name="cd_clear_subject">Cancella nome soggetto</string>
+    <string name="share_chooser_title">Condividi il verdetto del Pirlometro</string>
+</resources>

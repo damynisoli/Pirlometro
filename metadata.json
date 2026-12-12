@@ -1,0 +1,6 @@
+{
+  "name": "Pirlometro",
+  "description": "Un multimetro scherzoso dallo stile retro-moderno che misura il livello di pirlaggine da 1 a 100 con verdetti esilaranti.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
