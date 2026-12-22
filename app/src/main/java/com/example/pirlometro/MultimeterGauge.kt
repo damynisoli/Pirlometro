@@ -1,8 +1,13 @@
 package com.example.pirlometro
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -33,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -54,8 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalInstrumentColors
+import com.example.ui.theme.ShareTechMonoFontFamily
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -83,20 +87,27 @@ fun MultimeterGauge(
   val textMeasurer = rememberTextMeasurer()
   val isScanning = phase is ScanPhase.Scanning
 
+  val infiniteTransition = rememberInfiniteTransition(label = "hud_reactor")
+  val ringRotation by
+    infiniteTransition.animateFloat(
+      initialValue = 0f,
+      targetValue = 360f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = if (isScanning) 3200 else 16000, easing = LinearEasing),
+          repeatMode = RepeatMode.Restart,
+        ),
+      label = "ring_rotation",
+    )
+
   val animatedNeedleValue by
     animateFloatAsState(
       targetValue = needleValue,
       animationSpec =
         if (isScanning) {
-          spring(
-            dampingRatio = 0.42f,
-            stiffness = 280f,
-          )
+          spring(dampingRatio = 0.42f, stiffness = 280f)
         } else {
-          spring(
-            dampingRatio = 0.56f,
-            stiffness = Spring.StiffnessLow,
-          )
+          spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessLow)
         },
       label = "needle_value",
     )
@@ -109,9 +120,9 @@ fun MultimeterGauge(
           is ScanPhase.Scanning -> instrument.ledScanning
           is ScanPhase.Result ->
             when (phase.verdict.severity) {
-              SeverityLevel.LOW -> instrument.ledReady
-              SeverityLevel.MEDIUM -> instrument.ledScanning
-              SeverityLevel.HIGH -> instrument.ledAlert
+              SeverityLevel.LOW -> instrument.zoneLow
+              SeverityLevel.MEDIUM -> instrument.zoneMid
+              SeverityLevel.HIGH -> instrument.zoneHigh
             }
         },
       animationSpec = tween(250),
@@ -127,107 +138,114 @@ fun MultimeterGauge(
 
   val digitalDisplay =
     when (phase) {
-      is ScanPhase.Idle -> "---"
+      is ScanPhase.Idle -> "--"
       is ScanPhase.Scanning -> phase.liveScore.toString().padStart(2, '0')
       is ScanPhase.Result -> phase.score.toString().padStart(2, '0')
     }
 
   val gaugeDescription =
     when (phase) {
-      is ScanPhase.Idle -> "Scala del Pirlometro da 1 a 100, pronto per la misurazione"
+      is ScanPhase.Idle -> "Scala olografica del Pirlometro da 1 a 100, pronto per la misurazione"
       is ScanPhase.Scanning -> "Misurazione in corso, valore istantaneo ${phase.liveScore}"
       is ScanPhase.Result -> "Risultato Pirlometro: ${phase.score} su 100, ${phase.verdict.title}"
     }
 
-  val outerCorner = if (compact) 22.dp else 28.dp
-  val innerPadding = if (compact) 11.dp else 16.dp
-  val oledVerticalPad = if (compact) 8.dp else 12.dp
-  val digitalFontSize = if (compact) 30.sp else 38.sp
+  val outerCorner = if (compact) 10.dp else 14.dp
+  val innerPadding = if (compact) 10.dp else 14.dp
+  val oledVerticalPad = if (compact) 8.dp else 11.dp
+  val digitalFontSize = if (compact) 28.sp else 36.sp
 
   Surface(
     modifier = modifier.semantics { contentDescription = gaugeDescription },
     shape = RoundedCornerShape(outerCorner),
     color = instrument.chassisInner,
-    border = BorderStroke(1.5.dp, instrument.hairlineBorder),
-    tonalElevation = 6.dp,
-    shadowElevation = 12.dp,
+    border = BorderStroke(1.2.dp, ledColor.copy(alpha = 0.45f)),
+    tonalElevation = 4.dp,
   ) {
     Column(
       modifier =
         Modifier.fillMaxWidth()
+          .hudCornerBrackets(color = ledColor.copy(alpha = 0.9f), bracketLength = 16.dp)
           .background(
             Brush.verticalGradient(
-              colors = listOf(instrument.bezel.copy(alpha = 0.45f), instrument.chassisInner)
+              colors =
+                listOf(
+                  instrument.arcPrimary.copy(alpha = 0.08f),
+                  instrument.chassisInner,
+                )
             )
           )
           .padding(innerPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      // Top analog dial window adapts to available gauge width
+      // Holographic Arc-Reactor analog dial window
       BoxWithConstraints(
         modifier =
           Modifier.fillMaxWidth()
             .aspectRatio(dialAspectRatio)
-            .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
+            .clip(RoundedCornerShape(if (compact) 8.dp else 10.dp))
             .background(
               Brush.radialGradient(
-                colors = listOf(instrument.dialFaceCenter, instrument.dialFaceEdge)
+                colors = listOf(instrument.dialFaceCenter, instrument.dialFaceEdge),
+                radius = 650f,
               )
             )
             .border(
-              2.dp,
-              instrument.hairlineBorder,
-              RoundedCornerShape(if (compact) 16.dp else 20.dp),
+              1.dp,
+              instrument.arcPrimary.copy(alpha = 0.45f),
+              RoundedCornerShape(if (compact) 8.dp else 10.dp),
             )
       ) {
         val dialScale = (maxWidth / 320.dp).coerceIn(0.75f, 1.35f)
         val labelFontSp = (11f * dialScale).coerceIn(8.5f, 14f).sp
-        val unitFontSp = (9f * dialScale).coerceIn(7.5f, 11.5f).sp
+        val unitFontSp = (9.5f * dialScale).coerceIn(7.5f, 12f).sp
 
         val labelTextStyle =
           TextStyle(
-            fontFamily = JetBrainsMonoFontFamily,
+            fontFamily = ShareTechMonoFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = labelFontSp,
             color = instrument.dialInk,
           )
         val unitTextStyle =
           TextStyle(
-            fontFamily = JetBrainsMonoFontFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontFamily = ShareTechMonoFontFamily,
+            fontWeight = FontWeight.Normal,
             fontSize = unitFontSp,
-            letterSpacing = 1.1.sp,
+            letterSpacing = 1.6.sp,
             color = instrument.dialSubtleInk,
           )
 
         Canvas(modifier = Modifier.fillMaxSize()) {
-          drawVintageModernDial(
+          drawJarvisDial(
             needleValue = animatedNeedleValue,
+            ringRotation = ringRotation,
+            isScanning = isScanning,
+            activeColor = ledColor,
             textMeasurer = textMeasurer,
             labelTextStyle = labelTextStyle,
             unitTextStyle = unitTextStyle,
+            arcPrimary = instrument.arcPrimary,
+            arcGold = instrument.arcGold,
             dialInk = instrument.dialInk,
-            dialSubtleInk = instrument.dialSubtleInk,
             zoneLow = instrument.zoneLow,
             zoneMid = instrument.zoneMid,
             zoneHigh = instrument.zoneHigh,
             needleColor = instrument.needle,
             needleGlow = instrument.needleGlow,
-            bezelColor = instrument.bezel,
-            borderColor = instrument.hairlineBorder,
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(if (compact) 10.dp else 14.dp))
+      Spacer(modifier = Modifier.height(if (compact) 10.dp else 12.dp))
 
-      // Bottom recessed OLED digital readout strip
+      // Holographic telemetry readout bar
       Box(
         modifier =
           Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(instrument.oledBackground)
-            .border(1.dp, instrument.oledBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, instrument.oledBorder, RoundedCornerShape(8.dp))
             .padding(horizontal = 14.dp, vertical = oledVerticalPad)
       ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -243,10 +261,10 @@ fun MultimeterGauge(
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                   modifier =
-                    Modifier.size(9.dp)
+                    Modifier.size(8.dp)
                       .clip(CircleShape)
                       .background(ledColor)
-                      .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                      .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -277,7 +295,7 @@ fun MultimeterGauge(
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = digitalFontSize),
                 color =
                   when (phase) {
-                    is ScanPhase.Idle -> MaterialTheme.colorScheme.onSurfaceVariant
+                    is ScanPhase.Idle -> instrument.arcPrimary.copy(alpha = 0.7f)
                     is ScanPhase.Scanning -> instrument.ledScanning
                     is ScanPhase.Result -> ledColor
                   },
@@ -289,7 +307,7 @@ fun MultimeterGauge(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                modifier = Modifier.padding(bottom = if (compact) 5.dp else 7.dp),
+                modifier = Modifier.padding(bottom = if (compact) 4.dp else 6.dp),
               )
             }
           }
@@ -298,9 +316,9 @@ fun MultimeterGauge(
             Spacer(modifier = Modifier.height(6.dp))
             LinearProgressIndicator(
               progress = { phase.progress },
-              modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+              modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
               color = instrument.ledScanning,
-              trackColor = instrument.oledBorder,
+              trackColor = instrument.arcPrimary.copy(alpha = 0.18f),
             )
           }
         }
@@ -309,54 +327,103 @@ fun MultimeterGauge(
   }
 }
 
-private fun DrawScope.drawVintageModernDial(
+private fun DrawScope.drawJarvisDial(
   needleValue: Float,
+  ringRotation: Float,
+  isScanning: Boolean,
+  activeColor: Color,
   textMeasurer: TextMeasurer,
   labelTextStyle: TextStyle,
   unitTextStyle: TextStyle,
+  arcPrimary: Color,
+  arcGold: Color,
   dialInk: Color,
-  dialSubtleInk: Color,
   zoneLow: Color,
   zoneMid: Color,
   zoneHigh: Color,
   needleColor: Color,
   needleGlow: Color,
-  bezelColor: Color,
-  borderColor: Color,
 ) {
   val centerX = size.width * 0.5f
   val pivotY = size.height * 0.85f
-  // Constrain radius so the 200°..340° arc + outer labels always fit comfortably in any aspect ratio
   val radius = min(size.width * 0.40f, size.height * 0.72f)
   val center = Offset(centerX, pivotY)
 
-  // Subtle corner mounting screws inside dial frame
-  val screwInset = (min(size.width, size.height) * 0.065f).coerceIn(8.dp.toPx(), 16.dp.toPx())
-  val screwRadius = (radius * 0.025f).coerceIn(2.dp.toPx(), 4.dp.toPx())
-  listOf(
-      Offset(screwInset, screwInset),
-      Offset(size.width - screwInset, screwInset),
-      Offset(screwInset, size.height - screwInset),
-      Offset(size.width - screwInset, size.height - screwInset),
+  // Faint radial crosshair lines behind dial
+  drawLine(
+    color = arcPrimary.copy(alpha = 0.10f),
+    start = Offset(centerX, 0f),
+    end = Offset(centerX, size.height),
+    strokeWidth = 1.dp.toPx(),
+  )
+  drawLine(
+    color = arcPrimary.copy(alpha = 0.10f),
+    start = Offset(0f, pivotY),
+    end = Offset(size.width, pivotY),
+    strokeWidth = 1.dp.toPx(),
+  )
+
+  // Rotating holographic dashed rings (Arc Reactor style)
+  val outerHoloR = radius * 0.55f
+  val segmentCount = 6
+  for (i in 0 until segmentCount) {
+    val start = ringRotation + i * (360f / segmentCount)
+    drawArcSegment(
+      center = center,
+      radius = outerHoloR,
+      startAngle = start,
+      sweepAngle = 32f,
+      color = arcPrimary.copy(alpha = if (isScanning) 0.55f else 0.25f),
+      strokeWidth = (radius * 0.018f).coerceAtLeast(1.5.dp.toPx()),
     )
-    .forEach { pos ->
-      drawCircle(color = dialSubtleInk.copy(alpha = 0.25f), radius = screwRadius, center = pos)
-      drawLine(
-        color = dialSubtleInk.copy(alpha = 0.45f),
-        start = Offset(pos.x - screwRadius * 0.6f, pos.y - screwRadius * 0.6f),
-        end = Offset(pos.x + screwRadius * 0.6f, pos.y + screwRadius * 0.6f),
-        strokeWidth = 1.dp.toPx(),
-      )
+  }
+
+  // Counter-rotating inner segmented ring
+  val innerHoloR = radius * 0.42f
+  for (i in 0 until 4) {
+    val start = -ringRotation * 1.4f + i * 90f
+    drawArcSegment(
+      center = center,
+      radius = innerHoloR,
+      startAngle = start,
+      sweepAngle = 48f,
+      color = arcGold.copy(alpha = if (isScanning) 0.5f else 0.22f),
+      strokeWidth = (radius * 0.015f).coerceAtLeast(1.2.dp.toPx()),
+    )
+  }
+
+  // Subtle corner coordinate reticles inside dial window
+  val inset = 10.dp.toPx()
+  val markLen = 8.dp.toPx()
+  val markColor = arcPrimary.copy(alpha = 0.5f)
+  listOf(
+      Pair(Offset(inset, inset), Pair(1f, 1f)),
+      Pair(Offset(size.width - inset, inset), Pair(-1f, 1f)),
+      Pair(Offset(inset, size.height - inset), Pair(1f, -1f)),
+      Pair(Offset(size.width - inset, size.height - inset), Pair(-1f, -1f)),
+    )
+    .forEach { (pt, dir) ->
+      drawLine(markColor, pt, Offset(pt.x + markLen * dir.first, pt.y), 1.2.dp.toPx())
+      drawLine(markColor, pt, Offset(pt.x, pt.y + markLen * dir.second), 1.2.dp.toPx())
     }
 
-  // Color-coded zone arcs (1-30 green, 30-65 amber, 65-100 red)
+  // Outer glowing cyan zone track
   val zoneArcRadius = radius * 0.72f
-  val zoneStrokeWidth = (radius * 0.065f).coerceAtLeast(4.dp.toPx())
+  val zoneStrokeWidth = (radius * 0.06f).coerceAtLeast(4.dp.toPx())
   val angle1 = valueToDialAngle(1f)
   val angle30 = valueToDialAngle(30f)
   val angle65 = valueToDialAngle(65f)
   val angle100 = valueToDialAngle(100f)
 
+  // Subtle glow backing behind colored arcs
+  drawArcSegment(
+    center = center,
+    radius = zoneArcRadius,
+    startAngle = angle1,
+    sweepAngle = angle100 - angle1,
+    color = arcPrimary.copy(alpha = 0.14f),
+    strokeWidth = zoneStrokeWidth * 2.1f,
+  )
   drawArcSegment(
     center = center,
     radius = zoneArcRadius,
@@ -370,7 +437,7 @@ private fun DrawScope.drawVintageModernDial(
     radius = zoneArcRadius,
     startAngle = angle30,
     sweepAngle = angle65 - angle30,
-    color = zoneMid.copy(alpha = 0.90f),
+    color = zoneMid.copy(alpha = 0.88f),
     strokeWidth = zoneStrokeWidth,
   )
   drawArcSegment(
@@ -382,34 +449,26 @@ private fun DrawScope.drawVintageModernDial(
     strokeWidth = zoneStrokeWidth,
   )
 
-  // Classic multimeter anti-parallax mirror arc inside the colored zones
-  val mirrorRadius = radius * 0.61f
+  // Dynamic illuminated arc sweep following needle
+  val needleAngle = valueToDialAngle(needleValue)
   drawArcSegment(
     center = center,
-    radius = mirrorRadius,
-    startAngle = SCALE_START_ANGLE + 1f,
-    sweepAngle = SCALE_SWEEP_ANGLE - 2f,
-    color = Color(0xFFB5BFC9).copy(alpha = 0.55f),
-    strokeWidth = (radius * 0.045f).coerceAtLeast(3.dp.toPx()),
-  )
-  drawArcSegment(
-    center = center,
-    radius = mirrorRadius,
-    startAngle = SCALE_START_ANGLE + 1f,
-    sweepAngle = SCALE_SWEEP_ANGLE - 2f,
-    color = dialSubtleInk.copy(alpha = 0.25f),
-    strokeWidth = 1.dp.toPx(),
+    radius = radius * 0.62f,
+    startAngle = angle1,
+    sweepAngle = (needleAngle - angle1).coerceAtLeast(1f),
+    color = activeColor.copy(alpha = 0.65f),
+    strokeWidth = (radius * 0.028f).coerceAtLeast(2.dp.toPx()),
   )
 
-  // Outer crisp scale baseline arc
+  // Crisp outer holographic baseline arc
   val tickBaseRadius = radius * 0.81f
   drawArcSegment(
     center = center,
     radius = tickBaseRadius,
     startAngle = SCALE_START_ANGLE,
     sweepAngle = SCALE_SWEEP_ANGLE,
-    color = dialInk,
-    strokeWidth = (radius * 0.015f).coerceIn(1.2.dp.toPx(), 2.5.dp.toPx()),
+    color = arcPrimary.copy(alpha = 0.65f),
+    strokeWidth = (radius * 0.012f).coerceIn(1.dp.toPx(), 2.dp.toPx()),
   )
 
   // Minor & medium ticks across 1..100
@@ -422,10 +481,10 @@ private fun DrawScope.drawVintageModernDial(
     val start = Offset(centerX + (innerR * cos(rad)).toFloat(), pivotY + (innerR * sin(rad)).toFloat())
     val end = Offset(centerX + (outerR * cos(rad)).toFloat(), pivotY + (outerR * sin(rad)).toFloat())
     drawLine(
-      color = dialInk.copy(alpha = if (isMidFive) 0.72f else 0.45f),
+      color = arcPrimary.copy(alpha = if (isMidFive) 0.72f else 0.35f),
       start = start,
       end = end,
-      strokeWidth = if (isMidFive) 1.4.dp.toPx() else 0.9.dp.toPx(),
+      strokeWidth = if (isMidFive) 1.3.dp.toPx() else 0.8.dp.toPx(),
       cap = StrokeCap.Round,
     )
   }
@@ -442,17 +501,17 @@ private fun DrawScope.drawVintageModernDial(
       when {
         tickValue >= 70 -> zoneHigh
         tickValue == 1 -> zoneLow
+        tickValue in 30..60 -> arcGold
         else -> dialInk
       }
     drawLine(
       color = tickColor,
       start = start,
       end = end,
-      strokeWidth = (radius * 0.018f).coerceIn(1.5.dp.toPx(), 2.8.dp.toPx()),
+      strokeWidth = (radius * 0.018f).coerceIn(1.5.dp.toPx(), 2.6.dp.toPx()),
       cap = StrokeCap.Round,
     )
 
-    // Draw tick number cleanly outside outerR
     val labelText = tickValue.toString()
     val measured = textMeasurer.measure(text = labelText, style = labelTextStyle.copy(color = tickColor))
     val labelRadius = tickBaseRadius + radius * 0.175f
@@ -461,51 +520,41 @@ private fun DrawScope.drawVintageModernDial(
     drawText(textLayoutResult = measured, topLeft = Offset(lx, ly))
   }
 
-  // Dial center stamp ("PRL ×100")
-  val stampMeasured = textMeasurer.measure(text = "PRL ×100", style = unitTextStyle)
+  // Dial center HUD telemetry stamp
+  val stampMeasured = textMeasurer.measure(text = "MARK-PR100 // PRL", style = unitTextStyle)
   drawText(
     textLayoutResult = stampMeasured,
     topLeft =
       Offset(
         centerX - stampMeasured.size.width / 2f,
-        pivotY - radius * 0.40f - stampMeasured.size.height / 2f,
+        pivotY - radius * 0.34f - stampMeasured.size.height / 2f,
       ),
   )
 
-  // Needle geometry scaled proportionally to radius
-  val needleAngleRad = valueToDialAngle(needleValue) * (PI / 180.0)
+  // Glowing laser needle
+  val needleAngleRad = needleAngle * (PI / 180.0)
   val cosA = cos(needleAngleRad).toFloat()
   val sinA = sin(needleAngleRad).toFloat()
   val perpX = -sinA
   val perpY = cosA
 
   val needleLength = radius * 0.87f
-  val tailLength = radius * 0.12f
+  val tailLength = radius * 0.10f
   val tip = Offset(centerX + needleLength * cosA, pivotY + needleLength * sinA)
   val tail = Offset(centerX - tailLength * cosA, pivotY - tailLength * sinA)
 
-  // Soft dial shadow behind needle
-  val shadowOffset = Offset(2.5.dp.toPx(), 3.5.dp.toPx())
-  drawLine(
-    color = Color.Black.copy(alpha = 0.20f),
-    start = tail + shadowOffset,
-    end = tip + shadowOffset,
-    strokeWidth = (radius * 0.03f).coerceIn(2.5.dp.toPx(), 4.5.dp.toPx()),
-    cap = StrokeCap.Round,
-  )
-
-  // Needle glow halo
+  // Outer needle bloom
   drawLine(
     color = needleGlow,
     start = center,
     end = tip,
-    strokeWidth = (radius * 0.06f).coerceIn(5.dp.toPx(), 9.dp.toPx()),
+    strokeWidth = (radius * 0.07f).coerceIn(5.dp.toPx(), 10.dp.toPx()),
     cap = StrokeCap.Round,
   )
 
   // Tapered needle polygon
-  val baseHalfWidth = (radius * 0.025f).coerceIn(2.dp.toPx(), 4.dp.toPx())
-  val tipHalfWidth = (radius * 0.007f).coerceIn(0.6.dp.toPx(), 1.2.dp.toPx())
+  val baseHalfWidth = (radius * 0.022f).coerceIn(1.8.dp.toPx(), 3.6.dp.toPx())
+  val tipHalfWidth = (radius * 0.006f).coerceIn(0.6.dp.toPx(), 1.1.dp.toPx())
   val needlePath =
     Path().apply {
       moveTo(tail.x + perpX * baseHalfWidth, tail.y + perpY * baseHalfWidth)
@@ -516,48 +565,26 @@ private fun DrawScope.drawVintageModernDial(
     }
   drawPath(path = needlePath, color = needleColor)
 
-  // Center pivot cap proportional to dial radius
-  val pivotRadius = (radius * 0.105f).coerceIn(9.dp.toPx(), 16.dp.toPx())
+  // Precision tip beacon dot
+  drawCircle(color = Color.White, radius = (radius * 0.016f).coerceAtLeast(1.8.dp.toPx()), center = tip)
+
+  // Concentric Arc Reactor pivot core
+  val pivotRadius = (radius * 0.115f).coerceIn(10.dp.toPx(), 17.dp.toPx())
+  drawCircle(color = arcPrimary.copy(alpha = 0.25f), radius = pivotRadius * 1.4f, center = center)
+  drawCircle(color = Color(0xFF041424), radius = pivotRadius, center = center)
   drawCircle(
-    color = Color.Black.copy(alpha = 0.25f),
-    radius = pivotRadius + 1.dp.toPx(),
-    center = center + Offset(0f, 2.dp.toPx()),
-  )
-  drawCircle(color = bezelColor, radius = pivotRadius, center = center)
-  drawCircle(
-    color = borderColor,
+    color = arcPrimary,
     radius = pivotRadius,
     center = center,
-    style = Stroke(width = 1.5.dp.toPx()),
+    style = Stroke(width = 1.6.dp.toPx()),
   )
-  drawCircle(color = needleColor, radius = pivotRadius * 0.43f, center = center)
-
-  // Subtle retro glass sheen across upper dial
-  val sheenPath =
-    Path().apply {
-      moveTo(0f, 0f)
-      lineTo(size.width * 0.55f, 0f)
-      lineTo(size.width * 0.20f, size.height)
-      lineTo(0f, size.height)
-      close()
-    }
-  drawPath(
-    path = sheenPath,
-    brush =
-      Brush.linearGradient(
-        colors = listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.0f)),
-        start = Offset.Zero,
-        end = Offset(size.width * 0.45f, size.height * 0.85f),
-      ),
+  drawCircle(
+    color = arcGold,
+    radius = pivotRadius * 0.62f,
+    center = center,
+    style = Stroke(width = 1.2.dp.toPx()),
   )
-
-  // Subtle bottom bezel lip over pivot base
-  drawRoundRect(
-    color = bezelColor.copy(alpha = 0.14f),
-    topLeft = Offset(0f, size.height - 6.dp.toPx()),
-    size = Size(size.width, 6.dp.toPx()),
-    cornerRadius = CornerRadius(0f, 0f),
-  )
+  drawCircle(color = Color(0xFFB5F9FF), radius = pivotRadius * 0.34f, center = center)
 }
 
 private fun DrawScope.drawArcSegment(

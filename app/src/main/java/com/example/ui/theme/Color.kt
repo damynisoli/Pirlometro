@@ -4,35 +4,25 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Core brand & instrument palette
-val ChassisDeep = Color(0xFF0E1117)
-val ChassisPanel = Color(0xFF171C25)
-val ChassisBezel = Color(0xFF232A37)
-val ChassisBorder = Color(0xFF343E52)
+// J.A.R.V.I.S. / Iron Man holographic HUD palette
+val HudVoidDeep = Color(0xFF020812)
+val HudVoidMid = Color(0xFF051120)
+val HudPanelGlass = Color(0xD9071A2E)
+val HudPanelElevated = Color(0xE60B243D)
+val HudBorderCyan = Color(0xFF1D6A8A)
 
-val SignalVermilion = Color(0xFFFF4D2D)
-val SignalVermilionDark = Color(0xFFD9361A)
-val AmberGlow = Color(0xFFFFB020)
-val MintLed = Color(0xFF2CE69B)
-val CrimsonAlert = Color(0xFFE03131)
-val EmeraldSafe = Color(0xFF1F9D55)
+val ArcCyan = Color(0xFF00E5FF)
+val ArcCyanBright = Color(0xFF6EF7FF)
+val ArcCyanDim = Color(0xFF008BA3)
+val ReactorGold = Color(0xFFFFB300)
+val ReactorGoldBright = Color(0xFFFFD54F)
+val ReactorGoldDim = Color(0xFF7A5200)
+val JarvisCrimson = Color(0xFFFF2E4C)
+val JarvisEmerald = Color(0xFF00F0B5)
 
-val DialCream = Color(0xFFF5EFE0)
-val DialCreamEdge = Color(0xFFE4DAC1)
-val DialInk = Color(0xFF1A1E26)
-val DialMutedInk = Color(0xFF5A6270)
-
-val OledScreenBg = Color(0xFF0A0D12)
-val OledScreenBorder = Color(0xFF2B3445)
-
-val TextLightPrimary = Color(0xFFF2F4F8)
-val TextLightSecondary = Color(0xFFA7B0C0)
-
-val LightCanvas = Color(0xFFEDEAE2)
-val LightPanel = Color(0xFFF9F7F1)
-val LightBezel = Color(0xFFE2DDD1)
-val LightInk = Color(0xFF161920)
-val LightInkSecondary = Color(0xFF525A69)
+val HudTextPrimary = Color(0xFFE6FAFF)
+val HudTextSecondary = Color(0xFF83B8CA)
+val HudGridLine = Color(0x1800E5FF)
 
 @Immutable
 data class InstrumentColors(
@@ -54,50 +44,38 @@ data class InstrumentColors(
   val ledReady: Color,
   val ledScanning: Color,
   val ledAlert: Color,
+  val arcPrimary: Color,
+  val arcGold: Color,
+  val gridLine: Color,
 )
 
-val DarkInstrumentColors =
+val JarvisInstrumentColors =
   InstrumentColors(
-    chassisOuter = ChassisDeep,
-    chassisInner = ChassisPanel,
-    bezel = ChassisBezel,
-    hairlineBorder = ChassisBorder,
-    dialFaceCenter = DialCream,
-    dialFaceEdge = DialCreamEdge,
-    dialInk = DialInk,
-    dialSubtleInk = DialMutedInk,
-    zoneLow = EmeraldSafe,
-    zoneMid = AmberGlow,
-    zoneHigh = CrimsonAlert,
-    needle = SignalVermilion,
-    needleGlow = SignalVermilion.copy(alpha = 0.35f),
-    oledBackground = OledScreenBg,
-    oledBorder = OledScreenBorder,
-    ledReady = MintLed,
-    ledScanning = AmberGlow,
-    ledAlert = SignalVermilion,
+    chassisOuter = HudVoidDeep,
+    chassisInner = HudPanelGlass,
+    bezel = HudPanelElevated,
+    hairlineBorder = HudBorderCyan,
+    dialFaceCenter = Color(0xFF07233B),
+    dialFaceEdge = Color(0xFF020B16),
+    dialInk = ArcCyanBright,
+    dialSubtleInk = HudTextSecondary,
+    zoneLow = JarvisEmerald,
+    zoneMid = ReactorGold,
+    zoneHigh = JarvisCrimson,
+    needle = ReactorGoldBright,
+    needleGlow = ReactorGold.copy(alpha = 0.45f),
+    oledBackground = Color(0xCC020914),
+    oledBorder = ArcCyan.copy(alpha = 0.45f),
+    ledReady = ArcCyan,
+    ledScanning = ReactorGold,
+    ledAlert = JarvisCrimson,
+    arcPrimary = ArcCyan,
+    arcGold = ReactorGold,
+    gridLine = HudGridLine,
   )
 
-val LightInstrumentColors =
-  InstrumentColors(
-    chassisOuter = LightCanvas,
-    chassisInner = LightPanel,
-    bezel = LightBezel,
-    hairlineBorder = Color(0xFFC8C1B2),
-    dialFaceCenter = DialCream,
-    dialFaceEdge = DialCreamEdge,
-    dialInk = DialInk,
-    dialSubtleInk = DialMutedInk,
-    zoneLow = EmeraldSafe,
-    zoneMid = Color(0xFFD98200),
-    zoneHigh = CrimsonAlert,
-    needle = SignalVermilionDark,
-    needleGlow = SignalVermilion.copy(alpha = 0.28f),
-    oledBackground = OledScreenBg,
-    oledBorder = ChassisBorder,
-    ledReady = MintLed,
-    ledScanning = AmberGlow,
-    ledAlert = CrimsonAlert,
-  )
+// Keep aliases for backward compatibility inside Theme.kt
+val DarkInstrumentColors = JarvisInstrumentColors
+val LightInstrumentColors = JarvisInstrumentColors
 
-val LocalInstrumentColors = staticCompositionLocalOf { DarkInstrumentColors }
+val LocalInstrumentColors = staticCompositionLocalOf { JarvisInstrumentColors }

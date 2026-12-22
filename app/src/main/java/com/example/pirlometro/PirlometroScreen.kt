@@ -11,12 +11,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +44,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
@@ -57,6 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,8 +71,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -97,6 +94,19 @@ fun PirlometroRoute(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val haptics = LocalHapticFeedback.current
+  val prefs = remember(context) { AppPreferences(context) }
+  var showSettings by rememberSaveable { mutableStateOf(false) }
+
+  // Load saved preferences once and ensure the weekly alarm matches them
+  LaunchedEffect(Unit) {
+    val savedSound = prefs.loadSoundEnabled()
+    val savedUpdates = prefs.loadUpdateSettings()
+    val savedAssistantName = prefs.loadAssistantName()
+    PirlometroVerdicts.importRotationState(prefs.loadPhraseRotationState())
+    viewModel.loadPersistedPreferences(savedSound, savedUpdates, savedAssistantName)
+    UpdateScheduler.ensureNotificationChannel(context)
+    UpdateScheduler.scheduleOrCancel(context, savedUpdates)
+  }
 
   val toneGenerator = remember {
     runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
@@ -120,6 +130,7 @@ fun PirlometroRoute(
         }
       }
       is ScanPhase.Result -> {
+        prefs.savePhraseRotationState(PirlometroVerdicts.exportRotationState())
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (uiState.soundEnabled) {
           val tone =
@@ -135,29 +146,73 @@ fun PirlometroRoute(
     }
   }
 
-  PirlometroScreen(
-    uiState = uiState,
-    onStartScan = {
-      haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-      viewModel.startScan()
-    },
-    onToggleSound = viewModel::toggleSound,
-    onSubjectNameChange = viewModel::updateSubjectName,
-    onShareResult = { result ->
-      val subjectPrefix =
-        if (result.measuredSubject.isNotEmpty()) "${result.measuredSubject} ha totalizzato"
-        else "Risultato Pirlometro:"
-      val shareText =
-        "$subjectPrefix ${result.score}/100! (${result.verdict.title})\n\"${result.verdict.phrase}\""
-      val sendIntent =
-        Intent(Intent.ACTION_SEND).apply {
-          putExtra(Intent.EXTRA_TEXT, shareText)
-          type = "text/plain"
-        }
-      val chooser = Intent.createChooser(sendIntent, context.getString(R.string.share_chooser_title))
-      context.startActivity(chooser)
-    },
-  )
+  if (showSettings) {
+    SettingsScreen(
+      assistantName = uiState.assistantName,
+      updateSettings = uiState.updateSettings,
+      soundEnabled = uiState.soundEnabled,
+      onBack = { showSettings = false },
+      onAssistantNameChange = { name ->
+        val saved = viewModel.updateAssistantName(name)
+        prefs.saveAssistantName(saved)
+      },
+      onDisableUpdatesChange = { disabled ->
+        val updated = viewModel.updateDisableUpdates(disabled)
+        prefs.saveUpdateSettings(updated)
+        UpdateScheduler.scheduleOrCancel(context, updated)
+      },
+      onDaySelected = { day ->
+        val updated = viewModel.updateScheduleDay(day)
+        prefs.saveUpdateSettings(updated)
+        UpdateScheduler.scheduleOrCancel(context, updated)
+      },
+      onTimeSelected = { hour, minute ->
+        val updated = viewModel.updateScheduleTime(hour, minute)
+        prefs.saveUpdateSettings(updated)
+        UpdateScheduler.scheduleOrCancel(context, updated)
+      },
+      onToggleSound = {
+        val next = viewModel.toggleSound()
+        prefs.saveSoundEnabled(next)
+      },
+      onOpenUpdatesLink = { AppLinks.openExternalUrl(context, AppLinks.UPDATES_DRIVE_URL) },
+      onCheckUpdatesNow = {
+        val updated = viewModel.recordManualCheck()
+        prefs.saveUpdateSettings(updated)
+        AppLinks.openExternalUrl(context, AppLinks.UPDATES_DRIVE_URL)
+      },
+      onOpenBannerLink = { AppLinks.openExternalUrl(context, AppLinks.SALOTTO_DEI_LIBRI_URL) },
+    )
+  } else {
+    PirlometroScreen(
+      uiState = uiState,
+      onStartScan = {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        viewModel.startScan()
+      },
+      onToggleSound = {
+        val next = viewModel.toggleSound()
+        prefs.saveSoundEnabled(next)
+      },
+      onOpenSettings = { showSettings = true },
+      onOpenBannerLink = { AppLinks.openExternalUrl(context, AppLinks.SALOTTO_DEI_LIBRI_URL) },
+      onSubjectNameChange = viewModel::updateSubjectName,
+      onShareResult = { result ->
+        val subjectPrefix =
+          if (result.measuredSubject.isNotEmpty()) "${result.measuredSubject} ha totalizzato"
+          else "Risultato Pirlometro:"
+        val shareText =
+          "$subjectPrefix ${result.score}/100! (${result.verdict.title})\n\"${result.verdict.phrase}\" (${result.verdict.phraseNumber})"
+        val sendIntent =
+          Intent(Intent.ACTION_SEND).apply {
+            putExtra(Intent.EXTRA_TEXT, shareText)
+            type = "text/plain"
+          }
+        val chooser = Intent.createChooser(sendIntent, context.getString(R.string.share_chooser_title))
+        context.startActivity(chooser)
+      },
+    )
+  }
 }
 
 @Composable
@@ -165,6 +220,8 @@ fun PirlometroScreen(
   uiState: PirlometroUiState,
   onStartScan: () -> Unit,
   onToggleSound: () -> Unit,
+  onOpenSettings: () -> Unit,
+  onOpenBannerLink: () -> Unit,
   onSubjectNameChange: (String) -> Unit,
   onShareResult: (ScanPhase.Result) -> Unit,
 ) {
@@ -176,165 +233,161 @@ fun PirlometroScreen(
     containerColor = instrument.chassisOuter,
     contentWindowInsets = WindowInsets.safeDrawing,
   ) { innerPadding ->
-    Box(
-      modifier =
-        Modifier.fillMaxSize()
-          .background(
-            Brush.radialGradient(
-              colors =
-                listOf(
-                  instrument.bezel.copy(alpha = 0.28f),
-                  instrument.chassisOuter,
-                )
-            )
-          )
-          .padding(innerPadding)
-          .imePadding()
-    ) {
-      BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-      ) {
-        val isTwoPane = maxWidth >= 600.dp && maxHeight >= 320.dp
-        val isCompactHeight = maxHeight < 500.dp
-        val isTightPortrait = !isTwoPane && maxHeight < 680.dp
-        val isCompactWidth = maxWidth < 360.dp
+    HudBackdrop(modifier = Modifier.padding(innerPadding).imePadding()) {
+      Column(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+          modifier = Modifier.fillMaxWidth().weight(1f),
+          contentAlignment = Alignment.TopCenter,
+        ) {
+          val isTwoPane = maxWidth >= 600.dp && maxHeight >= 300.dp
+          val isCompactHeight = maxHeight < 460.dp
+          val isTightPortrait = !isTwoPane && maxHeight < 660.dp
+          val isCompactWidth = maxWidth < 360.dp
 
-        val horizontalPadding =
-          when {
-            isCompactWidth -> 12.dp
-            isTwoPane -> 20.dp
-            else -> 16.dp
-          }
-        val verticalPadding =
-          when {
-            isCompactHeight -> 8.dp
-            isTightPortrait -> 10.dp
-            else -> 14.dp
-          }
-        val itemSpacing =
-          when {
-            isCompactHeight || isTightPortrait -> 10.dp
-            else -> 16.dp
-          }
-        val compactComponents = isCompactHeight || isTightPortrait || isCompactWidth
+          val horizontalPadding =
+            when {
+              isCompactWidth -> 12.dp
+              isTwoPane -> 20.dp
+              else -> 16.dp
+            }
+          val verticalPadding =
+            when {
+              isCompactHeight -> 8.dp
+              isTightPortrait -> 10.dp
+              else -> 12.dp
+            }
+          val itemSpacing =
+            when {
+              isCompactHeight || isTightPortrait -> 10.dp
+              else -> 14.dp
+            }
+          val compactComponents = isCompactHeight || isTightPortrait || isCompactWidth
 
-        if (isTwoPane) {
-          Column(
-            modifier =
-              Modifier.widthIn(max = 1040.dp)
-                .fillMaxSize()
-                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-            verticalArrangement = Arrangement.spacedBy(itemSpacing),
-          ) {
-            InstrumentHeader(
-              soundEnabled = uiState.soundEnabled,
-              onToggleSound = onToggleSound,
-              compact = isCompactHeight,
-            )
-
-            Row(
-              modifier = Modifier.fillMaxWidth().weight(1f),
-              horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 16.dp else 24.dp),
-              verticalAlignment = Alignment.CenterVertically,
+          if (isTwoPane) {
+            Column(
+              modifier =
+                Modifier.widthIn(max = 1060.dp)
+                  .fillMaxSize()
+                  .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+              verticalArrangement = Arrangement.spacedBy(itemSpacing),
             ) {
-              Column(
-                modifier =
-                  Modifier.weight(1.05f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement =
-                  Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-              ) {
-                MultimeterGauge(
-                  needleValue = uiState.needleValue,
-                  phase = uiState.phase,
-                  dialAspectRatio = if (isCompactHeight) 1.72f else 1.44f,
-                  compact = isCompactHeight,
-                  modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                )
-                ScanActionButton(
-                  phase = uiState.phase,
-                  onClick = onStartScan,
-                  compact = isCompactHeight,
-                  modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                )
-              }
+              InstrumentHeader(
+                assistantName = uiState.assistantName,
+                soundEnabled = uiState.soundEnabled,
+                onToggleSound = onToggleSound,
+                onOpenSettings = onOpenSettings,
+                compact = isCompactHeight,
+              )
 
-              Column(
-                modifier =
-                  Modifier.weight(0.95f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement =
-                  Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
+              Row(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 16.dp else 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                SubjectSelectorCard(
-                  subjectName = uiState.subjectName,
-                  isEditing = isEditingSubject,
-                  enabled = uiState.phase !is ScanPhase.Scanning,
-                  compact = isCompactHeight,
-                  onToggleEdit = { isEditingSubject = !isEditingSubject },
-                  onNameChange = onSubjectNameChange,
-                )
-                VerdictPanel(
-                  phase = uiState.phase,
-                  compact = isCompactHeight,
-                  onShareResult = onShareResult,
-                )
+                Column(
+                  modifier =
+                    Modifier.weight(1.05f)
+                      .fillMaxHeight()
+                      .verticalScroll(rememberScrollState()),
+                  verticalArrangement =
+                    Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                  MultimeterGauge(
+                    needleValue = uiState.needleValue,
+                    phase = uiState.phase,
+                    dialAspectRatio = if (isCompactHeight) 1.72f else 1.44f,
+                    compact = isCompactHeight,
+                    modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                  )
+                  ScanActionButton(
+                    phase = uiState.phase,
+                    onClick = onStartScan,
+                    compact = isCompactHeight,
+                    modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                  )
+                }
+
+                Column(
+                  modifier =
+                    Modifier.weight(0.95f)
+                      .fillMaxHeight()
+                      .verticalScroll(rememberScrollState()),
+                  verticalArrangement =
+                    Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
+                ) {
+                  SubjectSelectorCard(
+                    subjectName = uiState.subjectName,
+                    isEditing = isEditingSubject,
+                    enabled = uiState.phase !is ScanPhase.Scanning,
+                    compact = isCompactHeight,
+                    onToggleEdit = { isEditingSubject = !isEditingSubject },
+                    onNameChange = onSubjectNameChange,
+                  )
+                  VerdictPanel(
+                    phase = uiState.phase,
+                    assistantName = uiState.assistantName,
+                    compact = isCompactHeight,
+                    onShareResult = onShareResult,
+                  )
+                }
               }
             }
-          }
-        } else {
-          Column(
-            modifier =
-              Modifier.widthIn(max = 540.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-            verticalArrangement = Arrangement.spacedBy(itemSpacing),
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
-            InstrumentHeader(
-              soundEnabled = uiState.soundEnabled,
-              onToggleSound = onToggleSound,
-              compact = compactComponents,
-            )
+          } else {
+            Column(
+              modifier =
+                Modifier.widthIn(max = 540.dp)
+                  .fillMaxSize()
+                  .verticalScroll(rememberScrollState())
+                  .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+              verticalArrangement = Arrangement.spacedBy(itemSpacing),
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              InstrumentHeader(
+                assistantName = uiState.assistantName,
+                soundEnabled = uiState.soundEnabled,
+                onToggleSound = onToggleSound,
+                onOpenSettings = onOpenSettings,
+                compact = compactComponents,
+              )
 
-            SubjectSelectorCard(
-              subjectName = uiState.subjectName,
-              isEditing = isEditingSubject,
-              enabled = uiState.phase !is ScanPhase.Scanning,
-              compact = compactComponents,
-              onToggleEdit = { isEditingSubject = !isEditingSubject },
-              onNameChange = onSubjectNameChange,
-            )
+              SubjectSelectorCard(
+                subjectName = uiState.subjectName,
+                isEditing = isEditingSubject,
+                enabled = uiState.phase !is ScanPhase.Scanning,
+                compact = compactComponents,
+                onToggleEdit = { isEditingSubject = !isEditingSubject },
+                onNameChange = onSubjectNameChange,
+              )
 
-            MultimeterGauge(
-              needleValue = uiState.needleValue,
-              phase = uiState.phase,
-              dialAspectRatio = if (isTightPortrait) 1.62f else 1.42f,
-              compact = compactComponents,
-              modifier = Modifier.fillMaxWidth(),
-            )
+              MultimeterGauge(
+                needleValue = uiState.needleValue,
+                phase = uiState.phase,
+                dialAspectRatio = if (isTightPortrait) 1.62f else 1.42f,
+                compact = compactComponents,
+                modifier = Modifier.fillMaxWidth(),
+              )
 
-            ScanActionButton(
-              phase = uiState.phase,
-              onClick = onStartScan,
-              compact = compactComponents,
-              modifier = Modifier.fillMaxWidth(),
-            )
+              ScanActionButton(
+                phase = uiState.phase,
+                onClick = onStartScan,
+                compact = compactComponents,
+                modifier = Modifier.fillMaxWidth(),
+              )
 
-            VerdictPanel(
-              phase = uiState.phase,
-              compact = compactComponents,
-              onShareResult = onShareResult,
-            )
+              VerdictPanel(
+                phase = uiState.phase,
+                assistantName = uiState.assistantName,
+                compact = compactComponents,
+                onShareResult = onShareResult,
+              )
 
-            Spacer(modifier = Modifier.height(4.dp))
+              Spacer(modifier = Modifier.height(6.dp))
+            }
           }
         }
+
+        PinnedBannerBar(onClick = onOpenBannerLink)
       }
     }
   }
@@ -342,13 +395,17 @@ fun PirlometroScreen(
 
 @Composable
 private fun InstrumentHeader(
+  assistantName: String,
   soundEnabled: Boolean,
   onToggleSound: () -> Unit,
+  onOpenSettings: () -> Unit,
   compact: Boolean = false,
 ) {
+  val instrument = LocalInstrumentColors.current
+  val displayAssistant = assistantName.trim().ifEmpty { AppPreferences.DEFAULT_ASSISTANT_NAME }
   Row(
     modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(
@@ -359,27 +416,27 @@ private fun InstrumentHeader(
         text = stringResource(R.string.app_name).uppercase(),
         style =
           MaterialTheme.typography.displayMedium.copy(
-            fontSize = if (compact) 24.sp else 32.sp,
-            lineHeight = if (compact) 28.sp else 38.sp,
-            letterSpacing = 1.4.sp,
+            fontSize = if (compact) 21.sp else 26.sp,
+            lineHeight = if (compact) 25.sp else 30.sp,
+            letterSpacing = 1.8.sp,
           ),
-        color = MaterialTheme.colorScheme.onBackground,
+        color = instrument.arcPrimary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
       Text(
-        text = stringResource(R.string.model_badge),
+        text = stringResource(R.string.model_badge, displayAssistant.uppercase()),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.secondary,
+        color = instrument.arcGold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
     }
 
     Surface(
-      shape = CircleShape,
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+      shape = RoundedCornerShape(8.dp),
+      color = instrument.chassisInner,
+      border = BorderStroke(1.dp, instrument.arcPrimary.copy(alpha = 0.45f)),
     ) {
       IconButton(
         onClick = onToggleSound,
@@ -394,8 +451,25 @@ private fun InstrumentHeader(
               if (soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
             ),
           tint =
-            if (soundEnabled) MaterialTheme.colorScheme.tertiary
+            if (soundEnabled) instrument.arcPrimary
             else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+
+    Surface(
+      shape = RoundedCornerShape(8.dp),
+      color = instrument.chassisInner,
+      border = BorderStroke(1.dp, instrument.arcGold.copy(alpha = 0.55f)),
+    ) {
+      IconButton(
+        onClick = onOpenSettings,
+        modifier = Modifier.size(48.dp).testTag("settings_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Filled.Settings,
+          contentDescription = stringResource(R.string.cd_settings),
+          tint = instrument.arcGold,
         )
       }
     }
@@ -411,25 +485,21 @@ private fun SubjectSelectorCard(
   onToggleEdit: () -> Unit,
   onNameChange: (String) -> Unit,
 ) {
+  val instrument = LocalInstrumentColors.current
   val focusManager = LocalFocusManager.current
   val displaySubject =
     subjectName.trim().ifEmpty { stringResource(R.string.subject_anonymous) }
 
-  Surface(
-    modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-  ) {
+  HudPanel(modifier = Modifier.fillMaxWidth(), accentColor = instrument.arcPrimary) {
     Column(
       modifier =
         Modifier.fillMaxWidth()
-          .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp)
+          .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp)
     ) {
       Row(
         modifier =
           Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(6.dp))
             .clickable(enabled = enabled) { onToggleEdit() }
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -442,7 +512,7 @@ private fun SubjectSelectorCard(
           Icon(
             imageVector = Icons.Filled.Person,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = instrument.arcGold,
             modifier = Modifier.size(20.dp),
           )
           Spacer(modifier = Modifier.width(10.dp))
@@ -450,7 +520,7 @@ private fun SubjectSelectorCard(
             Text(
               text = stringResource(R.string.subject_label).uppercase(),
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = instrument.arcPrimary.copy(alpha = 0.8f),
             )
             Text(
               text = displaySubject,
@@ -470,7 +540,7 @@ private fun SubjectSelectorCard(
           Icon(
             imageVector = if (isEditing) Icons.Filled.Close else Icons.Filled.Edit,
             contentDescription = stringResource(R.string.cd_edit_subject),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = instrument.arcPrimary,
           )
         }
       }
@@ -482,6 +552,14 @@ private fun SubjectSelectorCard(
           modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("subject_name_input"),
           placeholder = { Text(stringResource(R.string.subject_placeholder)) },
           singleLine = true,
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedBorderColor = instrument.arcPrimary,
+              unfocusedBorderColor = instrument.hairlineBorder,
+              focusedTextColor = MaterialTheme.colorScheme.onSurface,
+              unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+              cursorColor = instrument.arcGold,
+            ),
           trailingIcon = {
             if (subjectName.isNotEmpty()) {
               IconButton(
@@ -516,6 +594,7 @@ private fun ScanActionButton(
   modifier: Modifier = Modifier,
   compact: Boolean = false,
 ) {
+  val instrument = LocalInstrumentColors.current
   val isScanning = phase is ScanPhase.Scanning
   val interactionSource = remember { MutableInteractionSource() }
   val isPressed by interactionSource.collectIsPressedAsState()
@@ -530,8 +609,13 @@ private fun ScanActionButton(
     enabled = !isScanning,
     interactionSource = interactionSource,
     modifier =
-      modifier.height(if (compact) 52.dp else 60.dp).scale(scale).testTag("scan_button"),
-    shape = RoundedCornerShape(18.dp),
+      modifier.height(if (compact) 52.dp else 58.dp).scale(scale).testTag("scan_button"),
+    shape = RoundedCornerShape(10.dp),
+    border =
+      BorderStroke(
+        width = 1.5.dp,
+        color = if (isScanning) instrument.arcGold.copy(alpha = 0.7f) else instrument.arcPrimary,
+      ),
     contentPadding =
       PaddingValues(
         horizontal = 20.dp,
@@ -539,18 +623,18 @@ private fun ScanActionButton(
       ),
     colors =
       ButtonDefaults.buttonColors(
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledContentColor = MaterialTheme.colorScheme.secondary,
+        containerColor = instrument.arcPrimary,
+        contentColor = instrument.chassisOuter,
+        disabledContainerColor = instrument.oledBackground,
+        disabledContentColor = instrument.arcGold,
       ),
-    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp, pressedElevation = 2.dp),
+    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp, pressedElevation = 1.dp),
   ) {
     if (isScanning) {
       CircularProgressIndicator(
         modifier = Modifier.size(20.dp),
         strokeWidth = 2.5.dp,
-        color = MaterialTheme.colorScheme.secondary,
+        color = instrument.arcGold,
       )
       Spacer(modifier = Modifier.width(10.dp))
       Text(
@@ -583,11 +667,13 @@ private fun ScanActionButton(
 @Composable
 private fun VerdictPanel(
   phase: ScanPhase,
+  assistantName: String,
   compact: Boolean,
   onShareResult: (ScanPhase.Result) -> Unit,
 ) {
   val instrument = LocalInstrumentColors.current
-  val cardPadding = if (compact) 14.dp else 18.dp
+  val cardPadding = if (compact) 13.dp else 16.dp
+  val displayAssistant = assistantName.trim().ifEmpty { AppPreferences.DEFAULT_ASSISTANT_NAME }
 
   AnimatedContent(
     targetState = phase,
@@ -603,11 +689,9 @@ private fun VerdictPanel(
   ) { currentPhase ->
     when (currentPhase) {
       is ScanPhase.Idle -> {
-        Surface(
+        HudPanel(
           modifier = Modifier.fillMaxWidth().testTag("verdict_idle_card"),
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+          accentColor = instrument.arcPrimary,
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(cardPadding),
@@ -617,12 +701,12 @@ private fun VerdictPanel(
             Icon(
               imageVector = Icons.Outlined.Info,
               contentDescription = null,
-              tint = MaterialTheme.colorScheme.tertiary,
+              tint = instrument.arcPrimary,
               modifier = Modifier.size(22.dp),
             )
             Text(
               text =
-                "Punta il telefono verso la vittima e premi AVVIA SCANSIONE: in 5 secondi il Pirlometro emetterà il suo verdetto.",
+                "Punta i sensori verso la vittima e premi AVVIA SCANSIONE: in 6 secondi $displayAssistant emetterà il verdetto.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -631,20 +715,18 @@ private fun VerdictPanel(
       }
 
       is ScanPhase.Scanning -> {
-        Surface(
+        HudPanel(
           modifier = Modifier.fillMaxWidth().testTag("verdict_scanning_card"),
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, instrument.ledScanning.copy(alpha = 0.6f)),
+          accentColor = instrument.arcGold,
         ) {
           Column(
             modifier = Modifier.fillMaxWidth().padding(cardPadding),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Text(
-              text = "CAMPIONAMENTO TELEMETRICO",
+              text = "TELEMETRIA ATTIVA // ANALISI",
               style = MaterialTheme.typography.labelMedium,
-              color = instrument.ledScanning,
+              color = instrument.arcGold,
             )
             Text(
               text = currentPhase.statusCaption,
@@ -663,16 +745,13 @@ private fun VerdictPanel(
             SeverityLevel.HIGH -> instrument.zoneHigh
           }
 
-        Surface(
+        HudPanel(
           modifier = Modifier.fillMaxWidth().testTag("verdict_result_card"),
-          shape = RoundedCornerShape(22.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.8f)),
-          tonalElevation = 4.dp,
+          accentColor = accentColor,
         ) {
           Column(
             modifier = Modifier.fillMaxWidth().padding(cardPadding),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -681,9 +760,9 @@ private fun VerdictPanel(
             ) {
               Surface(
                 modifier = Modifier.weight(1f, fill = false),
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(4.dp),
                 color = accentColor.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
               ) {
                 Text(
                   text =
@@ -694,7 +773,7 @@ private fun VerdictPanel(
                   color = accentColor,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 )
               }
 
@@ -702,7 +781,7 @@ private fun VerdictPanel(
 
               Text(
                 text = "${currentPhase.score}/100",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = accentColor,
                 maxLines = 1,
                 modifier = Modifier.testTag("result_score_text"),
@@ -717,7 +796,7 @@ private fun VerdictPanel(
             )
 
             Text(
-              text = "«${currentPhase.verdict.phrase}»",
+              text = "«${currentPhase.verdict.phrase}» (${currentPhase.verdict.phraseNumber})",
               style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.testTag("result_phrase_text"),
@@ -726,18 +805,20 @@ private fun VerdictPanel(
             OutlinedButton(
               onClick = { onShareResult(currentPhase) },
               modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_button"),
-              shape = RoundedCornerShape(14.dp),
-              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+              shape = RoundedCornerShape(8.dp),
+              border = BorderStroke(1.dp, instrument.arcPrimary.copy(alpha = 0.65f)),
             ) {
               Icon(
                 imageVector = Icons.Filled.Share,
                 contentDescription = stringResource(R.string.cd_share_result),
+                tint = instrument.arcPrimary,
                 modifier = Modifier.size(18.dp),
               )
               Spacer(modifier = Modifier.width(8.dp))
               Text(
                 text = "Condividi risultato",
-                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.4.sp),
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.6.sp),
+                color = instrument.arcPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
