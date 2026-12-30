@@ -35,6 +35,7 @@ data class PirlometroUiState(
   val soundEnabled: Boolean = true,
   val scanTickId: Int = 0,
   val updateSettings: UpdateSettings = UpdateSettings(),
+  val disclosureAccepted: Boolean = false,
 )
 
 class PirlometroViewModel : ViewModel() {
@@ -58,6 +59,7 @@ class PirlometroViewModel : ViewModel() {
     soundEnabled: Boolean,
     updateSettings: UpdateSettings,
     assistantName: String = AppPreferences.DEFAULT_ASSISTANT_NAME,
+    disclosureAccepted: Boolean = false,
   ) {
     val cleanName =
       assistantName
@@ -69,8 +71,13 @@ class PirlometroViewModel : ViewModel() {
         soundEnabled = soundEnabled,
         updateSettings = updateSettings,
         assistantName = cleanName,
+        disclosureAccepted = disclosureAccepted,
       )
     }
+  }
+
+  fun acceptDisclosure() {
+    _uiState.update { it.copy(disclosureAccepted = true) }
   }
 
   fun updateAssistantName(name: String): String {

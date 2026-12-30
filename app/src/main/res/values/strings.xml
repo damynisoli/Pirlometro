@@ -62,4 +62,18 @@
     <string name="dialog_confirm">CONFERMA</string>
     <string name="dialog_cancel">ANNULLA</string>
     <string name="browser_error">Impossibile aprire il link sul dispositivo.</string>
+
+    <string name="disclosure_badge">INFORMATIVA OBBLIGATORIA</string>
+    <string name="disclosure_title">Prima di iniziare</string>
+    <string name="disclosure_subtitle">Leggi come funziona questa app per quanto riguarda rete, aggiornamenti e banner:</string>
+    <string name="disclosure_item_offline_title">Funzionamento offline</string>
+    <string name="disclosure_item_offline_body">L\'app non si collega a internet, non invia né scarica dati e non possiede il permesso di accesso alla rete.</string>
+    <string name="disclosure_item_links_title">Link esterni solo su tuo tocco</string>
+    <string name="disclosure_item_links_body">La connessione si apre nel browser solo se tocchi volontariamente il banner \"Il salotto dei libri\", il link agli aggiornamenti o la notifica settimanale.</string>
+    <string name="disclosure_item_updates_title">Promemoria aggiornamenti locale</string>
+    <string name="disclosure_item_updates_body">Il controllo settimanale è soltanto una notifica locale sul dispositivo: non verifica automaticamente file online in background.</string>
+    <string name="disclosure_item_banner_title">Testi del banner inclusi nell\'app</string>
+    <string name="disclosure_item_banner_body">I messaggi promozionali che ruotano nel banner \"Il salotto dei libri\" sono salvati direttamente nell\'app e non vengono scaricati dal sito web.</string>
+    <string name="disclosure_footer_note">Per utilizzare l\'app è necessario confermare di aver letto e compreso queste informazioni.</string>
+    <string name="disclosure_accept_button">HO CAPITO, INIZIA</string>
 </resources>

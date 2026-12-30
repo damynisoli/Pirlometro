@@ -3,6 +3,7 @@ package com.example.pirlometro
 import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -96,14 +97,22 @@ fun PirlometroRoute(
   val haptics = LocalHapticFeedback.current
   val prefs = remember(context) { AppPreferences(context) }
   var showSettings by rememberSaveable { mutableStateOf(false) }
+  var disclosureAccepted by rememberSaveable { mutableStateOf(prefs.loadDisclosureAccepted()) }
 
   // Load saved preferences once and ensure the weekly alarm matches them
   LaunchedEffect(Unit) {
     val savedSound = prefs.loadSoundEnabled()
     val savedUpdates = prefs.loadUpdateSettings()
     val savedAssistantName = prefs.loadAssistantName()
+    val savedDisclosure = prefs.loadDisclosureAccepted()
+    disclosureAccepted = savedDisclosure
     PirlometroVerdicts.importRotationState(prefs.loadPhraseRotationState())
-    viewModel.loadPersistedPreferences(savedSound, savedUpdates, savedAssistantName)
+    viewModel.loadPersistedPreferences(
+      savedSound,
+      savedUpdates,
+      savedAssistantName,
+      savedDisclosure,
+    )
     UpdateScheduler.ensureNotificationChannel(context)
     UpdateScheduler.scheduleOrCancel(context, savedUpdates)
   }
@@ -144,6 +153,20 @@ fun PirlometroRoute(
       }
       is ScanPhase.Idle -> Unit
     }
+  }
+
+  if (!disclosureAccepted) {
+    BackHandler(enabled = true) {}
+    HudBackdrop {
+      OfflineDisclosureDialog(
+        onAccept = {
+          prefs.saveDisclosureAccepted(true)
+          viewModel.acceptDisclosure()
+          disclosureAccepted = true
+        },
+      )
+    }
+    return
   }
 
   if (showSettings) {

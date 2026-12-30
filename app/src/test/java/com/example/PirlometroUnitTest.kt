@@ -211,4 +211,13 @@ class PirlometroUnitTest {
     val fallback = viewModel.updateAssistantName("   ")
     assertEquals("Lyn", fallback)
   }
+
+  @Test
+  fun viewModel_disclosure_defaults_false_and_accepts_once_confirmed() {
+    val viewModel = PirlometroViewModel()
+    assertFalse(viewModel.uiState.value.disclosureAccepted)
+
+    viewModel.acceptDisclosure()
+    assertTrue(viewModel.uiState.value.disclosureAccepted)
+  }
 }
