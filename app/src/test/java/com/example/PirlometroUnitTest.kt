@@ -154,6 +154,10 @@ class PirlometroUnitTest {
       AppLinks.SALOTTO_DEI_LIBRI_URL,
     )
     assertEquals(
+      "https://www.paypal.com/paypalme/damynisoli",
+      AppLinks.DONATIONS_PAYPAL_URL,
+    )
+    assertEquals(
       "https://drive.google.com/drive/folders/18Y1GD5MsDlWz9N_p70YRppNXtYsZ0cXh?usp=drive_link",
       AppLinks.UPDATES_DRIVE_URL,
     )

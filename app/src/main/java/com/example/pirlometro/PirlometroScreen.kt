@@ -97,21 +97,19 @@ fun PirlometroRoute(
   val haptics = LocalHapticFeedback.current
   val prefs = remember(context) { AppPreferences(context) }
   var showSettings by rememberSaveable { mutableStateOf(false) }
-  var disclosureAccepted by rememberSaveable { mutableStateOf(prefs.loadDisclosureAccepted()) }
+  var disclosureAccepted by rememberSaveable { mutableStateOf(false) }
 
   // Load saved preferences once and ensure the weekly alarm matches them
   LaunchedEffect(Unit) {
     val savedSound = prefs.loadSoundEnabled()
     val savedUpdates = prefs.loadUpdateSettings()
     val savedAssistantName = prefs.loadAssistantName()
-    val savedDisclosure = prefs.loadDisclosureAccepted()
-    disclosureAccepted = savedDisclosure
     PirlometroVerdicts.importRotationState(prefs.loadPhraseRotationState())
     viewModel.loadPersistedPreferences(
       savedSound,
       savedUpdates,
       savedAssistantName,
-      savedDisclosure,
+      disclosureAccepted,
     )
     UpdateScheduler.ensureNotificationChannel(context)
     UpdateScheduler.scheduleOrCancel(context, savedUpdates)
@@ -160,7 +158,6 @@ fun PirlometroRoute(
     HudBackdrop {
       OfflineDisclosureDialog(
         onAccept = {
-          prefs.saveDisclosureAccepted(true)
           viewModel.acceptDisclosure()
           disclosureAccepted = true
         },
@@ -204,7 +201,7 @@ fun PirlometroRoute(
         prefs.saveUpdateSettings(updated)
         AppLinks.openExternalUrl(context, AppLinks.UPDATES_DRIVE_URL)
       },
-      onOpenBannerLink = { AppLinks.openExternalUrl(context, AppLinks.SALOTTO_DEI_LIBRI_URL) },
+      onOpenBannerLink = { url -> AppLinks.openExternalUrl(context, url) },
     )
   } else {
     PirlometroScreen(
@@ -218,7 +215,7 @@ fun PirlometroRoute(
         prefs.saveSoundEnabled(next)
       },
       onOpenSettings = { showSettings = true },
-      onOpenBannerLink = { AppLinks.openExternalUrl(context, AppLinks.SALOTTO_DEI_LIBRI_URL) },
+      onOpenBannerLink = { url -> AppLinks.openExternalUrl(context, url) },
       onSubjectNameChange = viewModel::updateSubjectName,
       onShareResult = { result ->
         val subjectPrefix =
@@ -244,7 +241,7 @@ fun PirlometroScreen(
   onStartScan: () -> Unit,
   onToggleSound: () -> Unit,
   onOpenSettings: () -> Unit,
-  onOpenBannerLink: () -> Unit,
+  onOpenBannerLink: (String) -> Unit,
   onSubjectNameChange: (String) -> Unit,
   onShareResult: (ScanPhase.Result) -> Unit,
 ) {

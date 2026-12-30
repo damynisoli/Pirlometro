@@ -1,9 +1,11 @@
 package com.example.pirlometro
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -15,6 +17,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +79,8 @@ import kotlinx.coroutines.delay
 private data class BannerMessage(
   val caption: String,
   val subtitle: String,
+  val url: String = AppLinks.SALOTTO_DEI_LIBRI_URL,
+  val isDonation: Boolean = false,
 )
 
 private val bannerMessages =
@@ -86,6 +92,12 @@ private val bannerMessages =
     BannerMessage(
       caption = "Sfide e Sudoku per tutti",
       subtitle = "Allena la mente su Il salotto dei libri",
+    ),
+    BannerMessage(
+      caption = "Per donazioni:",
+      subtitle = "paypal.me/damynisoli • Sostieni il progetto",
+      url = AppLinks.DONATIONS_PAYPAL_URL,
+      isDonation = true,
     ),
     BannerMessage(
       caption = "Libri e quaderni low-content",
@@ -109,6 +121,12 @@ private val BannerBrightGreen = Color(0xFF69F0AE)
 private val BannerVividOrange = Color(0xFFFF6D00)
 private val BannerBrightOrange = Color(0xFFFFD149)
 
+// Distinct donations banner palette: Royal Magenta -> Deep PayPal Indigo -> Warm Gold
+private val DonationVividMagenta = Color(0xFFD81B60)
+private val DonationBrightGold = Color(0xFFFFE082)
+private val DonationVividIndigo = Color(0xFF005EA6)
+private val DonationVividAmber = Color(0xFFFF8F00)
+
 private fun sampleBannerColor(phase: Float, primary: Boolean): Color {
   val p = ((phase % 1f) + 1f) % 1f
   val c1 = if (primary) BannerVividBlue else BannerBrightBlue
@@ -118,6 +136,15 @@ private fun sampleBannerColor(phase: Float, primary: Boolean): Color {
     p < 1f / 3f -> lerp(c1, c2, p * 3f)
     p < 2f / 3f -> lerp(c2, c3, (p - 1f / 3f) * 3f)
     else -> lerp(c3, c1, (p - 2f / 3f) * 3f)
+  }
+}
+
+private fun sampleDonationBannerColor(phase: Float): Color {
+  val p = ((phase % 1f) + 1f) % 1f
+  return when {
+    p < 1f / 3f -> lerp(DonationVividMagenta, DonationVividIndigo, p * 3f)
+    p < 2f / 3f -> lerp(DonationVividIndigo, DonationVividAmber, (p - 1f / 3f) * 3f)
+    else -> lerp(DonationVividAmber, DonationVividMagenta, (p - 2f / 3f) * 3f)
   }
 }
 
@@ -242,7 +269,7 @@ fun HudPanel(
  */
 @Composable
 fun PinnedBannerBar(
-  onClick: () -> Unit,
+  onClick: (String) -> Unit,
   modifier: Modifier = Modifier,
   compact: Boolean = false,
 ) {
@@ -277,11 +304,10 @@ fun PinnedBannerBar(
 
 @Composable
 fun SalottoBanner(
-  onClick: () -> Unit,
+  onClick: (String) -> Unit,
   modifier: Modifier = Modifier,
   compact: Boolean = false,
 ) {
-  val bannerCd = stringResource(R.string.cd_open_banner)
   val shape = RoundedCornerShape(12.dp)
 
   var messageIndex by remember { mutableIntStateOf(0) }
@@ -292,6 +318,11 @@ fun SalottoBanner(
     }
   }
   val currentMessage = bannerMessages[messageIndex]
+  val bannerCd =
+    stringResource(
+      if (currentMessage.isDonation) R.string.cd_open_donations_banner
+      else R.string.cd_open_banner
+    )
 
   val infiniteTransition = rememberInfiniteTransition(label = "salotto_banner_anim")
   val colorPhase by
@@ -335,9 +366,49 @@ fun SalottoBanner(
       label = "icon_tilt",
     )
 
-  val startColor = sampleBannerColor(colorPhase, primary = true)
-  val endColor = sampleBannerColor(colorPhase + 0.28f, primary = true)
-  val borderGlow = sampleBannerColor(colorPhase + 0.14f, primary = false)
+  val isDonation = currentMessage.isDonation
+  val heartBeat by
+    infiniteTransition.animateFloat(
+      initialValue = 0.90f,
+      targetValue = 1.18f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(550, easing = FastOutSlowInEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "heart_beat",
+    )
+
+  val cornerRadiusDp by
+    animateDpAsState(
+      targetValue = if (isDonation) 22.dp else 12.dp,
+      animationSpec = tween(420, easing = FastOutSlowInEasing),
+      label = "banner_corner_radius",
+    )
+  val animatedShape = RoundedCornerShape(cornerRadiusDp)
+
+  val targetStartColor =
+    if (isDonation) sampleDonationBannerColor(colorPhase)
+    else sampleBannerColor(colorPhase, primary = true)
+  val targetEndColor =
+    if (isDonation) sampleDonationBannerColor(colorPhase + 0.30f)
+    else sampleBannerColor(colorPhase + 0.28f, primary = true)
+  val targetBorderGlow =
+    if (isDonation) DonationBrightGold
+    else sampleBannerColor(colorPhase + 0.14f, primary = false)
+
+  val startColor by
+    animateColorAsState(targetStartColor, animationSpec = tween(450), label = "banner_start")
+  val endColor by
+    animateColorAsState(targetEndColor, animationSpec = tween(450), label = "banner_end")
+  val borderGlow by
+    animateColorAsState(targetBorderGlow, animationSpec = tween(450), label = "banner_border")
+  val bracketColor by
+    animateColorAsState(
+      if (isDonation) DonationBrightGold else Color.White.copy(alpha = 0.92f),
+      animationSpec = tween(450),
+      label = "banner_brackets",
+    )
 
   val titleShadow = Shadow(color = Color.Black.copy(alpha = 0.55f), offset = Offset(1f, 2f), blurRadius = 5f)
 
@@ -346,14 +417,14 @@ fun SalottoBanner(
       modifier
         .fillMaxWidth()
         .scale(pulseScale)
-        .clip(shape)
-        .clickable(role = Role.Button, onClick = onClick)
+        .clip(animatedShape)
+        .clickable(role = Role.Button, onClick = { onClick(currentMessage.url) })
         .semantics { contentDescription = bannerCd }
         .testTag("salotto_banner"),
-    shape = shape,
+    shape = animatedShape,
     color = Color.Transparent,
-    shadowElevation = 10.dp,
-    border = BorderStroke(2.dp, borderGlow),
+    shadowElevation = if (isDonation) 14.dp else 10.dp,
+    border = BorderStroke(if (isDonation) 2.5.dp else 2.dp, borderGlow),
   ) {
     Box(
       modifier =
@@ -376,7 +447,7 @@ fun SalottoBanner(
                   colors =
                     listOf(
                       Color.Transparent,
-                      Color.White.copy(alpha = 0.36f),
+                      (if (isDonation) DonationBrightGold else Color.White).copy(alpha = 0.36f),
                       Color.Transparent,
                     ),
                   start = Offset(centerX - bandWidth, 0f),
@@ -385,12 +456,16 @@ fun SalottoBanner(
             )
             // Bright animated inner edge glow
             drawRoundRect(
-              color = Color.White.copy(alpha = 0.30f),
+              color = (if (isDonation) DonationBrightGold else Color.White).copy(alpha = 0.32f),
               style = Stroke(width = 1.5.dp.toPx()),
-              cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+              cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadiusDp.toPx()),
             )
           }
-          .hudCornerBrackets(color = Color.White.copy(alpha = 0.92f), bracketLength = 12.dp, strokeWidth = 2.2.dp)
+          .hudCornerBrackets(
+            color = bracketColor,
+            bracketLength = if (isDonation) 14.dp else 12.dp,
+            strokeWidth = if (isDonation) 2.6.dp else 2.2.dp,
+          )
           .padding(horizontal = 14.dp, vertical = if (compact) 9.dp else 11.dp)
     ) {
       Row(
@@ -402,14 +477,28 @@ fun SalottoBanner(
           modifier =
             Modifier.size(if (compact) 38.dp else 44.dp)
               .clip(CircleShape)
-              .background(Color.Black.copy(alpha = 0.26f))
-              .graphicsLayer { rotationZ = iconTilt },
+              .background(
+                if (isDonation) DonationBrightGold.copy(alpha = 0.24f)
+                else Color.Black.copy(alpha = 0.26f)
+              )
+              .then(
+                if (isDonation) Modifier.border(1.5.dp, DonationBrightGold, CircleShape)
+                else Modifier
+              )
+              .graphicsLayer {
+                if (isDonation) {
+                  scaleX = heartBeat
+                  scaleY = heartBeat
+                } else {
+                  rotationZ = iconTilt
+                }
+              },
           contentAlignment = Alignment.Center,
         ) {
           Icon(
-            imageVector = Icons.Filled.MenuBook,
+            imageVector = if (isDonation) Icons.Filled.Favorite else Icons.Filled.MenuBook,
             contentDescription = null,
-            tint = Color.White,
+            tint = if (isDonation) DonationBrightGold else Color.White,
             modifier = Modifier.size(if (compact) 21.dp else 25.dp),
           )
         }
@@ -427,21 +516,46 @@ fun SalottoBanner(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
-            Text(
-              text = msg.caption,
-              style =
-                MaterialTheme.typography.titleLarge.copy(
-                  fontFamily = PlusJakartaSansFontFamily,
-                  fontSize = if (compact) 15.sp else 17.sp,
-                  lineHeight = if (compact) 18.sp else 20.sp,
-                  letterSpacing = 0.3.sp,
-                  color = Color.White,
-                  fontWeight = FontWeight.ExtraBold,
-                  shadow = titleShadow,
-                ),
-              maxLines = 2,
-              overflow = TextOverflow.Clip,
-            )
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text(
+                text = msg.caption,
+                style =
+                  MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontSize = if (compact) 15.sp else 17.sp,
+                    lineHeight = if (compact) 18.sp else 20.sp,
+                    letterSpacing = 0.3.sp,
+                    color = if (msg.isDonation) DonationBrightGold else Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    shadow = titleShadow,
+                  ),
+                maxLines = 2,
+                overflow = TextOverflow.Clip,
+              )
+              if (msg.isDonation) {
+                Surface(
+                  shape = RoundedCornerShape(6.dp),
+                  color = DonationBrightGold,
+                ) {
+                  Text(
+                    text = "PAYPAL",
+                    style =
+                      MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontSize = 9.5.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp,
+                        color = Color(0xFF003087),
+                      ),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                  )
+                }
+              }
+            }
             Text(
               text = msg.subtitle,
               style =
@@ -450,7 +564,7 @@ fun SalottoBanner(
                   fontSize = if (compact) 10.5.sp else 11.5.sp,
                   lineHeight = if (compact) 13.sp else 14.sp,
                   letterSpacing = 0.1.sp,
-                  color = Color.White.copy(alpha = 0.95f),
+                  color = Color.White.copy(alpha = 0.96f),
                   shadow = titleShadow,
                 ),
               maxLines = 2,
@@ -464,13 +578,20 @@ fun SalottoBanner(
           modifier =
             Modifier.size(34.dp)
               .clip(CircleShape)
-              .background(Color.Black.copy(alpha = 0.24f)),
+              .background(
+                if (isDonation) DonationBrightGold.copy(alpha = 0.28f)
+                else Color.Black.copy(alpha = 0.24f)
+              )
+              .then(
+                if (isDonation) Modifier.border(1.dp, DonationBrightGold.copy(alpha = 0.85f), CircleShape)
+                else Modifier
+              ),
           contentAlignment = Alignment.Center,
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
             contentDescription = null,
-            tint = Color.White,
+            tint = if (isDonation) DonationBrightGold else Color.White,
             modifier = Modifier.size(18.dp),
           )
         }

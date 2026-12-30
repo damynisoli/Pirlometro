@@ -9,6 +9,7 @@ import com.example.R
 object AppLinks {
   const val SALOTTO_DEI_LIBRI_URL =
     "https://sites.google.com/view/ilsalottodeilibri/home-page?authuser=1"
+  const val DONATIONS_PAYPAL_URL = "https://www.paypal.com/paypalme/damynisoli"
   const val UPDATES_DRIVE_URL =
     "https://drive.google.com/drive/folders/18Y1GD5MsDlWz9N_p70YRppNXtYsZ0cXh?usp=drive_link"
 

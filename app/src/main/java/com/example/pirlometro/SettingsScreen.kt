@@ -102,7 +102,7 @@ fun SettingsScreen(
   onToggleSound: () -> Unit,
   onOpenUpdatesLink: () -> Unit,
   onCheckUpdatesNow: () -> Unit,
-  onOpenBannerLink: () -> Unit,
+  onOpenBannerLink: (String) -> Unit,
 ) {
   BackHandler(onBack = onBack)
 

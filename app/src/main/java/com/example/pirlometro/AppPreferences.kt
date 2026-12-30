@@ -66,12 +66,6 @@ class AppPreferences(context: Context) {
     prefs.edit().putString(KEY_PHRASE_ROTATION, serialized).apply()
   }
 
-  fun loadDisclosureAccepted(): Boolean = prefs.getBoolean(KEY_DISCLOSURE_ACCEPTED, false)
-
-  fun saveDisclosureAccepted(accepted: Boolean) {
-    prefs.edit().putBoolean(KEY_DISCLOSURE_ACCEPTED, accepted).apply()
-  }
-
   companion object {
     const val DEFAULT_ASSISTANT_NAME = "Lyn"
     const val MAX_ASSISTANT_NAME_LENGTH = 24
@@ -84,6 +78,5 @@ class AppPreferences(context: Context) {
     private const val KEY_UPDATE_MINUTE = "update_minute"
     private const val KEY_LAST_CHECK_MS = "last_check_epoch_ms"
     private const val KEY_PHRASE_ROTATION = "phrase_rotation_state"
-    private const val KEY_DISCLOSURE_ACCEPTED = "disclosure_accepted"
   }
 }

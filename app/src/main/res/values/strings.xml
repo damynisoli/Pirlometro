@@ -23,6 +23,7 @@
     <string name="banner_caption">Il salotto dei libri</string>
     <string name="banner_subtitle">Visita la pagina ufficiale e scopri tutte le novità</string>
     <string name="cd_open_banner">Apri Il Salotto Dei Libri nel browser</string>
+    <string name="cd_open_donations_banner">Apri la pagina PayPal per donazioni nel browser</string>
 
     <string name="settings_title">IMPOSTAZIONI</string>
     <string name="settings_subtitle">PROTOCOLLO AGGIORNAMENTI &amp; SISTEMA</string>
@@ -69,11 +70,11 @@
     <string name="disclosure_item_offline_title">Funzionamento offline</string>
     <string name="disclosure_item_offline_body">L\'app non si collega a internet, non invia né scarica dati e non possiede il permesso di accesso alla rete.</string>
     <string name="disclosure_item_links_title">Link esterni solo su tuo tocco</string>
-    <string name="disclosure_item_links_body">La connessione si apre nel browser solo se tocchi volontariamente il banner \"Il salotto dei libri\", il link agli aggiornamenti o la notifica settimanale.</string>
+    <string name="disclosure_item_links_body">La connessione si apre nel browser solo se tocchi volontariamente il banner (\"Il salotto dei libri\" o donazioni PayPal), il link agli aggiornamenti o la notifica settimanale.</string>
     <string name="disclosure_item_updates_title">Promemoria aggiornamenti locale</string>
     <string name="disclosure_item_updates_body">Il controllo settimanale è soltanto una notifica locale sul dispositivo: non verifica automaticamente file online in background.</string>
     <string name="disclosure_item_banner_title">Testi del banner inclusi nell\'app</string>
-    <string name="disclosure_item_banner_body">I messaggi promozionali che ruotano nel banner \"Il salotto dei libri\" sono salvati direttamente nell\'app e non vengono scaricati dal sito web.</string>
+    <string name="disclosure_item_banner_body">I messaggi che ruotano nel banner (\"Il salotto dei libri\" e \"Per donazioni:\") sono salvati direttamente nell\'app e non vengono scaricati dal sito web.</string>
     <string name="disclosure_footer_note">Per utilizzare l\'app è necessario confermare di aver letto e compreso queste informazioni.</string>
     <string name="disclosure_accept_button">HO CAPITO, INIZIA</string>
 </resources>
